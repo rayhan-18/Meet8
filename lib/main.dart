@@ -169,8 +169,21 @@ class _LoginPageState extends State<LoginPage> {
   }
 }
 
-class HomePage extends StatelessWidget {
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  bool _isSubscribed = true;
+
+  @override
+  void initState() {
+    super.initState();
+    NotificationService.simpanTokenFirestore();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +288,68 @@ class HomePage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 const FcmTokenCard(),
+                const SizedBox(height: 16),
+                Card(
+                  elevation: 2,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16.0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Topic Kelas (${_isSubscribed ? "Aktif" : "Nonaktif"})',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: _isSubscribed
+                                    ? null
+                                    : () async {
+                                        await NotificationService
+                                            .subscribeKelas();
+                                        setState(() => _isSubscribed = true);
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content:
+                                                Text('Subscribe topic kelas'),
+                                          ),
+                                        );
+                                      },
+                                child: const Text('Subscribe'),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: !_isSubscribed
+                                    ? null
+                                    : () async {
+                                        await NotificationService
+                                            .unsubscribeKelas();
+                                        setState(() => _isSubscribed = false);
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                                'Unsubscribe topic kelas'),
+                                          ),
+                                        );
+                                      },
+                                child: const Text('Unsubscribe'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

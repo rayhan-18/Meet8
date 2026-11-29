@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'firebase_options.dart';       
+import 'firebase_options.dart';
 import 'notification_detail_screen.dart';
 
 /// Kunci global Navigator, supaya kita bisa pindah halaman
@@ -72,16 +74,18 @@ class NotificationService {
       // ignore: deprecated_member_use
       final token = await _messaging.getToken();
       debugPrint('[FCM] TOKEN: $token');
+      await simpanTokenFirestore(token);
     } catch (e) {
       debugPrint('[FCM] Gagal mengambil token: $e');
     }
     // ignore: deprecated_member_use
-    _messaging.onTokenRefresh.listen((newToken) {
+    _messaging.onTokenRefresh.listen((newToken) async {
       debugPrint('[FCM] TOKEN BARU: $newToken');
+      await simpanTokenFirestore(newToken);
     });
 
     // 4. Subscribe ke topic "kelas" (untuk kirim ke banyak device sekaligus)
-    await _messaging.subscribeToTopic('kelas');
+    await subscribeKelas();
 
     // 5. FOREGROUND: pesan masuk saat aplikasi sedang dibuka
     FirebaseMessaging.onMessage.listen(_showForegroundNotification);
@@ -105,6 +109,34 @@ class NotificationService {
     if ((launchDetails?.didNotificationLaunchApp ?? false) && payload != null) {
       _openDetail(jsonDecode(payload) as Map<String, dynamic>);
     }
+  }
+
+  // Subscribe & unsubscribe topic "kelas"
+  static Future<void> subscribeKelas() async {
+    await _messaging.subscribeToTopic('kelas');
+    debugPrint('[FCM] Subscribe topic kelas');
+  }
+
+  static Future<void> unsubscribeKelas() async {
+    await _messaging.unsubscribeFromTopic('kelas');
+    debugPrint('[FCM] Unsubscribe topic kelas');
+  }
+
+  // Simpan FCM token ke Firestore users/{uid}
+  static Future<void> simpanTokenFirestore([String? tokenBaru]) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    // ignore: deprecated_member_use
+    final token = tokenBaru ?? await _messaging.getToken();
+    if (token == null) return;
+
+    await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+      'uid': user.uid,
+      'email': user.email,
+      'fcm_token': token,
+      'updated_at': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   /// Menampilkan notifikasi saat aplikasi di FOREGROUND.
