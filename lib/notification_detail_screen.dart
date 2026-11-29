@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-/// Halaman yang dibuka ketika notifikasi di-klik.
 class NotificationDetailScreen extends StatelessWidget {
   final Map<String, dynamic> data;
 
@@ -8,7 +7,8 @@ class NotificationDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Pisahkan title & body dari data tambahan
+    final isPromo = data['kategori'] == 'promo';
+
     final extraData = Map<String, dynamic>.from(data)
       ..remove('title')
       ..remove('body');
@@ -18,7 +18,11 @@ class NotificationDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const Icon(Icons.notifications_active, size: 80, color: Colors.orange),
+          Icon(
+            isPromo ? Icons.shopping_cart : Icons.notifications_active,
+            size: 80,
+            color: isPromo ? Colors.green : Colors.orange,
+          ),
           const SizedBox(height: 16),
           Text(
             data['title']?.toString() ?? '-',
