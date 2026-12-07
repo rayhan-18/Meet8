@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'api_service.dart';
 import 'firebase_options.dart';
 import 'notification_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -86,11 +87,27 @@ class _LoginPageState extends State<LoginPage> {
           password: password,
         );
       }
+      await _syncWithBackend();
     } on FirebaseAuthException catch (e) {
       _showMessage(e.message ?? 'Terjadi kesalahan autentikasi');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  Future<void> _syncWithBackend() async {
+    try {
+      await ApiService().loginToBackend();
+    } on ApiException catch (e) {
+      if (mounted) {
+        _showMessage('Login berhasil, tapi backend belum tersambung: ${e.message}');
+      }
+    } catch (e) {
+      if (mounted) {
+        _showMessage('Login berhasil, tapi backend belum tersambung: $e');
+      }
+    }
+    await NotificationService.registerCurrentToken();
   }
 
   void _showMessage(String message) {
@@ -183,6 +200,18 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     NotificationService.simpanTokenFirestore();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncWithBackend();
+    });
+  }
+
+  Future<void> _syncWithBackend() async {
+    try {
+      await ApiService().loginToBackend();
+    } catch (e) {
+      debugPrint('[API] Gagal login ke backend: $e');
+    }
+    await NotificationService.registerCurrentToken();
   }
 
   @override
