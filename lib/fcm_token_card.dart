@@ -107,6 +107,11 @@ class _FcmTokenCardState extends State<FcmTokenCard> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Token didaftarkan otomatis ke backend saat login.',
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                ),
               ],
             ),
           ),
