@@ -218,6 +218,18 @@ class _HomePageState extends State<HomePage> {
     await NotificationService.registerCurrentToken();
   }
 
+  Future<void> _logout() async {
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        await ApiService().unregisterDevice(token);
+      }
+    } catch (e) {
+      debugPrint('[API] Gagal menghapus device dari backend: $e');
+    }
+    await FirebaseAuth.instance.signOut();
+  }
+
   Future<void> _loadUnreadCount() async {
     try {
       final result = await ApiService().getNotifications(limit: 1);
@@ -240,7 +252,7 @@ class _HomePageState extends State<HomePage> {
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Keluar',
-            onPressed: () => FirebaseAuth.instance.signOut(),
+            onPressed: _logout,
           ),
         ],
       ),
@@ -369,7 +381,7 @@ class _HomePageState extends State<HomePage> {
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton.icon(
-                            onPressed: () => FirebaseAuth.instance.signOut(),
+                            onPressed: _logout,
                             icon: const Icon(Icons.logout),
                             label: const Text('Keluar dari Akun'),
                           ),
