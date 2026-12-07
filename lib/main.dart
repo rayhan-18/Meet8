@@ -6,6 +6,7 @@ import 'firebase_options.dart';
 import 'notification_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'fcm_token_card.dart';
+import 'inbox_page.dart';
 import 'profile_page.dart';
 
 void main() async {
@@ -196,6 +197,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   bool _isSubscribed = true;
+  int _unreadCount = 0;
 
   @override
   void initState() {
@@ -212,7 +214,18 @@ class _HomePageState extends State<HomePage> {
     } catch (e) {
       debugPrint('[API] Gagal login ke backend: $e');
     }
+    await _loadUnreadCount();
     await NotificationService.registerCurrentToken();
+  }
+
+  Future<void> _loadUnreadCount() async {
+    try {
+      final result = await ApiService().getNotifications(limit: 1);
+      if (!mounted) return;
+      setState(() => _unreadCount = result.unreadCount);
+    } catch (e) {
+      debugPrint('[API] Gagal memuat jumlah belum dibaca: $e');
+    }
   }
 
   @override
@@ -325,6 +338,31 @@ class _HomePageState extends State<HomePage> {
                             },
                             icon: const Icon(Icons.edit),
                             label: const Text('Edit Profil'),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              await Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => const InboxPage(),
+                                ),
+                              );
+                              if (context.mounted) _loadUnreadCount();
+                            },
+                            icon: _unreadCount > 0
+                                ? Badge(
+                                    label: Text('$_unreadCount'),
+                                    child: const Icon(Icons.inbox),
+                                  )
+                                : const Icon(Icons.inbox),
+                            label: Text(
+                              _unreadCount > 0
+                                  ? 'Kotak Masuk ($_unreadCount belum dibaca)'
+                                  : 'Kotak Masuk',
+                            ),
                           ),
                         ),
                         const SizedBox(height: 8),
