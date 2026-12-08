@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import 'api_service.dart';
-import 'models.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
