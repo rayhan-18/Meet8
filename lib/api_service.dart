@@ -26,7 +26,7 @@ class ApiService {
   static String get _defaultBaseUrl {
     if (kIsWeb) return 'http://localhost:5000';
 
-    return 'http://10.0.2.2:5000';
+    return 'https://strongman-outthink-python.ngrok-free.dev';
   }
 
   final String baseUrl;
