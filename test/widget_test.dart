@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:meet8/models.dart';
+import 'package:meet8/models/app_notification.dart';
+import 'package:meet8/models/user_profile.dart';
 
 void main() {
   group('UserProfile.fromJson', () {

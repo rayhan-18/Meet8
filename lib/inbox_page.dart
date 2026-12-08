@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'api_service.dart';
-import 'models.dart';
+import 'api/api_service.dart';
+import 'models/app_notification.dart';
 import 'notification_detail_screen.dart';
 
 class InboxPage extends StatefulWidget {
