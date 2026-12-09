@@ -31,14 +31,6 @@ DateTime? _asDateTime(dynamic value) {
   return null;
 }
 
-Map<String, dynamic> _asMap(dynamic value) {
-  if (value is Map<String, dynamic>) return value;
-  if (value is Map) {
-    return value.map((k, v) => MapEntry(k.toString(), v));
-  }
-  return <String, dynamic>{};
-}
-
 class UserProfile {
   final int? id;
   final String? firebaseUid;
