@@ -124,3 +124,123 @@ Setelah user berhasil login, `fcm_token` beserta metadata akun tersimpan otomati
 ![Firestore Users Token](docs/screenshots/image6.png)
 
 ---
+
+---
+
+## Tugas Pertemuan 11 — Integrasi Flutter ke Backend API
+
+* **Nama:** Muhamad Rayhan
+* **NIM:** 1124160206
+* **Kelas:** TI 24 SE 3
+* **Branch:** `tugas_11`
+* **Repository frontend:** `rayhan-18/Meet8`
+* **Repository backend:** `rayhan-18/backend_api`
+
+Pada pertemuan ini aplikasi Flutter dirapikan dan diintegrasikan ke backend API. Login Firebase diteruskan ke backend menggunakan Firebase ID Token, token FCM didaftarkan sebagai device, profil pengguna dapat dilihat dan diperbarui, notifikasi dapat dibaca melalui kotak masuk, dan device dihapus dari backend saat logout.
+
+### Fitur Pertemuan 11
+
+1. **Konfigurasi API terpusat** melalui `ApiConfig`, termasuk base URL web, base URL ngrok untuk perangkat fisik, dan penggantian base URL melalui `API_BASE_URL`.
+2. **ApiService** untuk login backend, mengambil dan memperbarui profil, mendaftarkan dan menghapus device, mengambil notifikasi, menandai satu notifikasi dibaca, dan menandai semua notifikasi dibaca.
+3. **Model terpisah** untuk profil pengguna dan notifikasi.
+4. **AuthWrapper** untuk menentukan halaman login atau dashboard berdasarkan status autentikasi Firebase.
+5. **Dashboard** dengan status akun, jumlah notifikasi belum dibaca, tombol Info Pengguna, Edit Profil, Kotak Masuk, token FCM, kontrol topic kelas, dan logout.
+6. **Info Pengguna** untuk menampilkan email, NIM, program studi, angkatan, nomor telepon, role, dan status akun dari backend.
+7. **Edit Profil** untuk memperbarui data pengguna melalui backend.
+8. **Kotak Masuk** dengan filter semua atau belum dibaca, detail notifikasi, tandai dibaca, dan tandai semua dibaca.
+9. **NotificationService** untuk izin notifikasi, token FCM, penyimpanan token ke Firestore, topic kelas, notifikasi foreground, dan pembukaan detail notifikasi.
+
+### Struktur Folder Pertemuan 11
+
+```text
+lib/
+├── api/
+│   ├── api_config.dart
+│   └── api_service.dart
+├── models/
+│   ├── app_notification.dart
+│   └── user_profile.dart
+├── screens/
+│   ├── dashboard_screen.dart
+│   ├── inbox_screen.dart
+│   ├── login_screen.dart
+│   ├── notification_detail_screen.dart
+│   ├── profile_screen.dart
+│   └── user_info_screen.dart
+├── service/
+│   └── notification_service.dart
+├── widget/
+│   ├── auth_wrapper.dart
+│   └── fcm_token_card.dart
+├── firebase_options.dart
+└── main.dart
+```
+
+File lama di root `lib/` dipertahankan sebagai export atau alias menuju struktur baru agar import lama tetap kompatibel dan tidak ada implementasi ganda.
+
+### Endpoint yang Dipakai Flutter
+
+| Method | Endpoint | Fungsi |
+| :--- | :--- | :--- |
+| `POST` | `/api/me/login` | Login atau sinkronisasi pengguna ke backend |
+| `GET` | `/api/me` | Mengambil profil pengguna |
+| `PUT` | `/api/me` | Memperbarui profil pengguna |
+| `POST` | `/api/me/devices` | Mendaftarkan token FCM sebagai device |
+| `DELETE` | `/api/me/devices` | Menghapus device saat logout |
+| `GET` | `/api/me/notifications` | Mengambil daftar notifikasi |
+| `POST` | `/api/me/notifications/{id}/read` | Menandai satu notifikasi dibaca |
+| `POST` | `/api/me/notifications/read-all` | Menandai semua notifikasi dibaca |
+
+Endpoint pengguna memakai header `Authorization: Bearer <Firebase ID Token>`.
+
+### Cara Menjalankan
+
+1. Jalankan backend Flask dari repository `backend_api` pada port `5000`.
+2. Untuk pengujian dari HP fisik, jalankan ngrok:
+
+   ```bash
+   ngrok http 5000 --url https://strongman-outthink-python.ngrok-free.dev
+   ```
+
+3. Ambil branch frontend:
+
+   ```bash
+   git fetch origin
+   git switch tugas_11
+   git pull origin tugas_11
+   ```
+
+4. Install dependency dan periksa kode:
+
+   ```bash
+   flutter pub get
+   flutter analyze
+   flutter test
+   ```
+
+5. Jalankan aplikasi:
+
+   ```bash
+   flutter run
+   ```
+
+Base URL bawaan untuk web adalah `http://localhost:5000`. Base URL bawaan untuk perangkat non-web adalah domain ngrok di atas. Base URL lain dapat diberikan saat menjalankan aplikasi:
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://contoh-domain-api
+```
+
+### Checklist Pengujian Pertemuan 11
+
+- [x] `flutter analyze` menghasilkan `No issues found`.
+- [x] `flutter test` meloloskan 5 test.
+- [ ] Login Firebase berhasil dan pengguna tersinkron ke backend.
+- [ ] Token FCM terdaftar sebagai device di backend.
+- [ ] Dashboard menampilkan jumlah notifikasi belum dibaca.
+- [ ] Info Pengguna menampilkan profil dari backend.
+- [ ] Edit Profil berhasil menyimpan perubahan.
+- [ ] Kotak Masuk menampilkan notifikasi dan filter belum dibaca bekerja.
+- [ ] Membuka notifikasi mengubah statusnya menjadi dibaca.
+- [ ] Tandai semua dibaca mengosongkan badge belum dibaca.
+- [ ] Logout menghapus device aktif dari backend dan kembali ke halaman login.
+
