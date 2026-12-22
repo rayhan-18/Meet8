@@ -244,3 +244,145 @@ flutter run --dart-define=API_BASE_URL=https://contoh-domain-api
 - [ ] Tandai semua dibaca mengosongkan badge belum dibaca.
 - [ ] Logout menghapus device aktif dari backend dan kembali ke halaman login.
 
+---
+
+## Tugas Pertemuan 12 — Chat ala WhatsApp
+
+* **Nama:** Muhamad Rayhan
+* **NIM:** 1124160206
+* **Kelas:** TI 24 SE 3
+* **Branch frontend:** `tugas_12`
+* **Repository frontend:** `rayhan-18/Meet8`
+* **Repository backend:** `rayhan-18/backend_api` (branch `main`)
+
+Pada pertemuan ini aplikasi ditambah fitur chat pribadi ala WhatsApp. Pengguna dapat melihat daftar kontak, membuka percakapan dengan pengguna lain, mengirim dan menerima pesan, melihat jumlah pesan belum dibaca, serta melihat status pesan terkirim, sampai, dan dibaca. Pesan disimpan di database backend MySQL, sedangkan Firebase Cloud Messaging dipakai untuk memberi tahu perangkat penerima dan memperbarui tampilan chat.
+
+### Fitur Pertemuan 12
+
+1. **Daftar kontak** untuk mencari pengguna lain berdasarkan nama, email, atau NIM, lalu memulai chat pribadi.
+2. **Daftar percakapan** dengan nama lawan bicara, pesan terakhir, waktu pesan terakhir, jumlah pesan belum dibaca, dan status pesan terakhir milik sendiri.
+3. **Ruang chat** untuk membaca riwayat pesan, mengirim pesan, memuat pesan lama, dan memperbarui pesan baru.
+4. **Status centang pesan** berdasarkan progres penerima: terkirim, sampai di perangkat penerima, dan sudah dibaca.
+5. **Badge Chat di dashboard** yang menampilkan total pesan chat belum dibaca.
+6. **Notifikasi chat** melalui FCM; mengetuk notifikasi chat membuka ruang chat terkait, dan pesan dari ruang chat yang sedang dibuka tidak ditampilkan sebagai pop-up terpisah.
+7. **Unit test chat** untuk model kontak, pesan, percakapan, status centang, dan format waktu.
+
+### File Baru dan Berubah per Step
+
+#### Backend (`backend_api`, branch `main`)
+
+| File | Keterangan |
+| :--- | :--- |
+| `schema_chat.sql` | Membuat tabel `conversations`, `conversation_members`, dan `messages` |
+| `push.py` | Mengirim push FCM ke device pengguna dan membersihkan token yang sudah tidak berlaku |
+| `routes/chat_api.py` | Enam endpoint chat pada prefix `/api/me` |
+
+Penyesuaian backend yang sudah ada dilakukan agar blueprint chat terdaftar dan push chat dapat dikirim. File `.env` dan `service-account.json` tidak dimasukkan ke repository.
+
+#### Step 4 — Model dan Service Chat
+
+| File | Keterangan |
+| :--- | :--- |
+| `lib/models/chat.dart` | Model `ChatUser`, `ChatMessage`, `Conversation`, `ChatList`, `MessagePage`, dan `MessageStatus` |
+| `lib/widget/chat_format.dart` | Format jam, waktu daftar chat, dan label tanggal |
+| `lib/widget/chat_widgets.dart` | Widget avatar, gelembung pesan, centang, dan label tanggal |
+| `lib/api/api_service.dart` | Fungsi kontak, daftar chat, buka chat, ambil pesan, kirim pesan, dan tandai dibaca |
+| `lib/models.dart` | Export model chat bersama model yang sudah ada |
+
+#### Step 5 — Layar Chat dan Kontak
+
+| File | Keterangan |
+| :--- | :--- |
+| `lib/screens/chat_list_screen.dart` | Daftar percakapan dan total pesan belum dibaca |
+| `lib/screens/contacts_screen.dart` | Pencarian kontak dan mulai chat |
+| `lib/screens/chat_room_screen.dart` | Ruang chat, kirim pesan, polling, dan tandai dibaca |
+| `lib/screens/dashboard_screen.dart` | Akses Chat dan badge pesan belum dibaca di dashboard |
+
+#### Step 6 — Notifikasi Chat
+
+| File | Keterangan |
+| :--- | :--- |
+| `lib/service/notification_service.dart` | Menangani notifikasi chat dan membuka ruang chat dari notifikasi |
+| `lib/screens/chat_room_screen.dart` | Menandai ruang chat aktif dan memperbarui pesan dari notifikasi |
+| `lib/screens/chat_list_screen.dart` | Memperbarui daftar percakapan saat notifikasi chat masuk |
+| `lib/screens/dashboard_screen.dart` | Memperbarui badge Chat saat notifikasi chat masuk |
+
+#### Step 7 — Test dan Dokumentasi
+
+| File | Keterangan |
+| :--- | :--- |
+| `test/chat_test.dart` | Unit test model chat, status centang, dan format waktu |
+| `README.md` | Dokumentasi fitur, endpoint, cara menjalankan, dan checklist pengujian Pertemuan 12 |
+
+### Endpoint Chat
+
+Semua endpoint chat memakai header `Authorization: Bearer <Firebase ID Token>`.
+
+| Method | Endpoint | Fungsi |
+| :--- | :--- | :--- |
+| `GET` | `/api/me/contacts` | Mengambil daftar kontak, dapat dicari dengan query `search` |
+| `GET` | `/api/me/chats` | Mengambil daftar percakapan dan total pesan belum dibaca |
+| `POST` | `/api/me/chats` | Membuka chat pribadi dengan pengguna lain atau membuat chat baru bila belum ada |
+| `GET` | `/api/me/chats/{id}/messages` | Mengambil pesan dalam percakapan, termasuk pesan baru dan pesan lama |
+| `POST` | `/api/me/chats/{id}/messages` | Mengirim pesan ke percakapan |
+| `PATCH` | `/api/me/chats/{id}/read` | Menandai pesan dalam percakapan sebagai sudah dibaca |
+
+### Cara Menjalankan Pertemuan 12
+
+1. Jalankan MySQL, misalnya melalui Laragon, lalu import `schema_chat.sql` dari repository `backend_api` ke database `kampus_notif` bila tabel chat belum ada.
+2. Jalankan backend Flask dari repository `backend_api` pada port `5000`.
+3. Untuk pengujian dari HP fisik, jalankan ngrok:
+
+   ```bash
+   ngrok http 5000 --url https://strongman-outthink-python.ngrok-free.dev
+   ```
+
+4. Ambil branch frontend:
+
+   ```bash
+   git fetch origin
+   git switch tugas_12
+   git pull origin tugas_12
+   ```
+
+5. Install dependency, periksa kode, dan jalankan test:
+
+   ```bash
+   flutter pub get
+   flutter analyze
+   flutter test
+   ```
+
+6. Jalankan aplikasi:
+
+   ```bash
+   flutter run
+   ```
+
+Base URL bawaan untuk web adalah `http://localhost:5000`. Base URL bawaan untuk perangkat non-web adalah domain ngrok di atas. Base URL lain dapat diberikan saat menjalankan aplikasi:
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://contoh-domain-api
+```
+
+Untuk pengujian chat dibutuhkan dua akun yang sudah login dan tersinkron ke backend, misalnya dua HP fisik atau satu HP fisik dan satu emulator. Kedua akun harus sudah terdaftar sebagai pengguna backend agar muncul sebagai kontak.
+
+### Checklist Pengujian Pertemuan 12
+
+- [ ] `flutter analyze` menghasilkan `No issues found`.
+- [ ] `flutter test` meloloskan seluruh test, termasuk `test/chat_test.dart`.
+- [ ] Backend Flask berjalan dan endpoint chat dapat diakses melalui base URL yang dipakai aplikasi.
+- [ ] Akun pertama dan akun kedua berhasil login dan muncul di daftar kontak satu sama lain.
+- [ ] Pencarian kontak berdasarkan nama, email, atau NIM menampilkan hasil yang sesuai.
+- [ ] Membuka kontak membuat atau membuka chat pribadi yang sama dari kedua akun.
+- [ ] Akun pertama mengirim pesan dan pesan tampil di ruang chat akun pertama.
+- [ ] Akun kedua menerima pesan yang sama di ruang chat dan daftar percakapan.
+- [ ] Jumlah pesan belum dibaca dan badge Chat bertambah sebelum pesan dibuka.
+- [ ] Membuka ruang chat mengosongkan jumlah belum dibaca untuk percakapan tersebut.
+- [ ] Status pesan berubah dari terkirim menjadi sampai, lalu menjadi sudah dibaca setelah lawan membuka chat.
+- [ ] Mengirim pesan berurutan tidak membuat pesan dobel dan urutan pesan tetap benar.
+- [ ] Memuat pesan lama menampilkan riwayat sebelumnya tanpa menghilangkan pesan terbaru.
+- [ ] Notifikasi FCM chat tampil saat aplikasi penerima berada di background.
+- [ ] Mengetuk notifikasi chat membuka ruang chat yang benar.
+- [ ] Pesan dari ruang chat yang sedang dibuka tidak menampilkan pop-up terpisah.
+- [ ] Logout dan login kembali tidak menghilangkan riwayat percakapan.
