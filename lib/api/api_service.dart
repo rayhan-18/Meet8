@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/app_notification.dart';
+import '../models/chat.dart';
 import '../models/user_profile.dart';
 import 'api_config.dart';
 
@@ -34,7 +35,7 @@ class ApiService {
     return user.getIdToken();
   }
 
-  Future<dynamic> _request(
+  Future<Map<String, dynamic>> _requestFull(
     String method,
     String path, {
     Map<String, String>? queryParams,
@@ -105,7 +106,7 @@ class ApiService {
     return _handleResponse(response);
   }
 
-  dynamic _handleResponse(http.Response response) {
+  Map<String, dynamic> _handleResponse(http.Response response) {
     Map<String, dynamic> json;
     try {
       final decoded = jsonDecode(response.body);
@@ -137,6 +138,23 @@ class ApiService {
       );
     }
 
+    return json;
+  }
+
+  Future<dynamic> _request(
+    String method,
+    String path, {
+    Map<String, String>? queryParams,
+    Map<String, dynamic>? body,
+    bool auth = true,
+  }) async {
+    final json = await _requestFull(
+      method,
+      path,
+      queryParams: queryParams,
+      body: body,
+      auth: auth,
+    );
     return json['data'];
   }
 
@@ -168,7 +186,6 @@ class ApiService {
     if (token.isEmpty) return;
     await _request('POST', '/api/me/devices', body: {
       'fcm_token': token,
-
       'platform': 'android',
       'device_name': defaultTargetPlatform.name,
     });
@@ -192,7 +209,6 @@ class ApiService {
     int limit = 20,
     int offset = 0,
   }) async {
-
     final uri = Uri.parse('$baseUrl/api/me/notifications').replace(
       queryParameters: {
         'limit': '$limit',
@@ -263,11 +279,111 @@ class ApiService {
     await _request('PATCH', '/api/me/notifications/read-all');
   }
 
+  Future<List<ChatUser>> getContacts({String search = ''}) async {
+    final keyword = search.trim();
+    final data = await _request(
+      'GET',
+      '/api/me/contacts',
+      queryParams: keyword.isEmpty ? null : {'search': keyword},
+    );
+    return _asMapList(data).map(ChatUser.fromJson).toList();
+  }
+
+  Future<ChatList> getChats() async {
+    final json = await _requestFull('GET', '/api/me/chats');
+    final items =
+        _asMapList(json['data']).map(Conversation.fromJson).toList();
+    return ChatList(
+      items: items,
+      totalUnread: _asInt(json['total_unread']),
+    );
+  }
+
+  Future<Conversation> openChat(int userId) async {
+    final data = await _request(
+      'POST',
+      '/api/me/chats',
+      body: {'user_id': userId},
+    );
+    return Conversation.fromJson(_asMap(data));
+  }
+
+  Future<MessagePage> getMessages(
+    int chatId, {
+    int? afterId,
+    int? beforeId,
+    int? limit,
+  }) async {
+    final queryParams = <String, String>{
+      if (afterId != null) 'after_id': '$afterId',
+      if (beforeId != null) 'before_id': '$beforeId',
+      if (limit != null) 'limit': '$limit',
+    };
+    final json = await _requestFull(
+      'GET',
+      '/api/me/chats/$chatId/messages',
+      queryParams: queryParams.isEmpty ? null : queryParams,
+    );
+    final messages =
+        _asMapList(json['data']).map(ChatMessage.fromJson).toList();
+    return MessagePage(
+      messages: messages,
+      deliveredUpTo: _asInt(json['delivered_up_to']),
+      readUpTo: _asInt(json['read_up_to']),
+      hasMore: _asBool(json['has_more']),
+    );
+  }
+
+  Future<ChatMessage> sendMessage(
+    int chatId,
+    String body,
+    String clientId,
+  ) async {
+    final data = await _request(
+      'POST',
+      '/api/me/chats/$chatId/messages',
+      body: {'body': body, 'client_id': clientId},
+    );
+    return ChatMessage.fromJson(_asMap(data));
+  }
+
+  Future<void> markChatRead(int chatId, {int? lastMessageId}) async {
+    await _request(
+      'PATCH',
+      '/api/me/chats/$chatId/read',
+      body: lastMessageId == null
+          ? null
+          : {'last_message_id': lastMessageId},
+    );
+  }
+
   static Map<String, dynamic> _asMap(dynamic value) {
     if (value is Map<String, dynamic>) return value;
     if (value is Map) {
       return value.map((k, v) => MapEntry(k.toString(), v));
     }
     return <String, dynamic>{};
+  }
+
+  static List<Map<String, dynamic>> _asMapList(dynamic value) {
+    if (value is! List) return <Map<String, dynamic>>[];
+    return value.whereType<Map>().map(_asMap).toList();
+  }
+
+  static int _asInt(dynamic value) {
+    if (value is int) return value;
+    if (value is double) return value.toInt();
+    if (value is String) return int.tryParse(value.trim()) ?? 0;
+    return 0;
+  }
+
+  static bool _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final v = value.trim().toLowerCase();
+      return v == 'true' || v == '1';
+    }
+    return false;
   }
 }
