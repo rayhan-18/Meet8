@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_service.dart';
 import '../models/chat.dart';
+import '../service/notification_service.dart';
 import '../widget/chat_format.dart';
 import '../widget/chat_widgets.dart';
 import 'chat_room_screen.dart';
@@ -23,6 +25,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   String? _error;
   bool _loading = false;
   Timer? _pollTimer;
+  StreamSubscription<RemoteMessage>? _pushSub;
 
   @override
   void initState() {
@@ -32,11 +35,20 @@ class _ChatListScreenState extends State<ChatListScreen> {
       const Duration(seconds: 10),
       (_) => _load(),
     );
+    _pushSub = NotificationService.onForegroundMessage.listen((message) {
+      final type = message.data['type']?.toString();
+      if (type == 'chat' ||
+          type == 'chat_read' ||
+          type == 'chat_delivered') {
+        _load();
+      }
+    });
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _pushSub?.cancel();
     super.dispose();
   }
 

@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_service.dart';
 import '../models/chat.dart';
+import '../service/notification_service.dart';
 import '../widget/chat_format.dart';
 import '../widget/chat_widgets.dart';
 
@@ -22,6 +24,7 @@ class ChatRoomScreen extends StatefulWidget {
   });
 
   static int? activeChatId;
+  static int? openChatId;
 
   @override
   State<ChatRoomScreen> createState() => _ChatRoomScreenState();
@@ -45,12 +48,24 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
   bool _loadingOlder = false;
   String? _error;
   Timer? _pollTimer;
+  StreamSubscription<RemoteMessage>? _pushSub;
 
   @override
   void initState() {
     super.initState();
     ChatRoomScreen.activeChatId = widget.chatId;
+    ChatRoomScreen.openChatId = widget.chatId;
     WidgetsBinding.instance.addObserver(this);
+    _pushSub = NotificationService.onForegroundMessage.listen((message) {
+      final type = message.data['type']?.toString();
+      final chatId = int.tryParse(message.data['chat_id']?.toString() ?? '');
+      if (chatId == widget.chatId &&
+          (type == 'chat' ||
+              type == 'chat_read' ||
+              type == 'chat_delivered')) {
+        _fetchNew();
+      }
+    });
     _scroll.addListener(_onScroll);
     _loadInitial();
   }
@@ -60,8 +75,12 @@ class _ChatRoomScreenState extends State<ChatRoomScreen>
     if (ChatRoomScreen.activeChatId == widget.chatId) {
       ChatRoomScreen.activeChatId = null;
     }
+    if (ChatRoomScreen.openChatId == widget.chatId) {
+      ChatRoomScreen.openChatId = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _pollTimer?.cancel();
+    _pushSub?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();

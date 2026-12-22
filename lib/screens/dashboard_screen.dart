@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -22,14 +24,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isSubscribed = true;
   int _unreadCount = 0;
   int _chatUnreadCount = 0;
+  StreamSubscription<RemoteMessage>? _pushSub;
 
   @override
   void initState() {
     super.initState();
     NotificationService.simpanTokenFirestore();
+    _pushSub = NotificationService.onForegroundMessage.listen((message) {
+      final type = message.data['type']?.toString();
+      if (type == 'chat' ||
+          type == 'chat_read' ||
+          type == 'chat_delivered') {
+        _loadChatUnreadCount();
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _syncWithBackend();
     });
+  }
+
+  @override
+  void dispose() {
+    _pushSub?.cancel();
+    super.dispose();
   }
 
   Future<void> _syncWithBackend() async {

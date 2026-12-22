@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../api/api_service.dart';
 import '../firebase_options.dart';
+import '../screens/chat_room_screen.dart';
 import '../screens/notification_detail_screen.dart';
 
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -25,6 +27,15 @@ class NotificationService {
   static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   static final FlutterLocalNotificationsPlugin _localNotif =
       FlutterLocalNotificationsPlugin();
+
+  static final StreamController<RemoteMessage> _foregroundController =
+      StreamController<RemoteMessage>.broadcast();
+
+  static Stream<RemoteMessage> get onForegroundMessage =>
+      _foregroundController.stream;
+
+  static String? _lastOpenedKey;
+  static DateTime? _lastOpenedAt;
 
   static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
     'high_importance_channel',
@@ -77,9 +88,8 @@ class NotificationService {
     await _localNotif.initialize(
       settings: const InitializationSettings(android: androidInit),
       onDidReceiveNotificationResponse: (NotificationResponse response) {
-        if (response.payload != null) {
-          _openDetail(jsonDecode(response.payload!) as Map<String, dynamic>);
-        }
+        final data = _decodePayload(response.payload);
+        if (data != null) unawaited(_openDetail(data));
       },
     );
     await _localNotif
@@ -113,19 +123,20 @@ class NotificationService {
 
     FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
       debugPrint('[FCM] Dibuka dari BACKGROUND');
-      _openDetail(_messageToMap(message));
+      unawaited(_openDetail(_messageToMap(message)));
     });
 
     final initialMessage = await _messaging.getInitialMessage();
     if (initialMessage != null) {
       debugPrint('[FCM] Dibuka dari kondisi MATI (terminated)');
-      _openDetail(_messageToMap(initialMessage));
+      unawaited(_openDetail(_messageToMap(initialMessage)));
     }
 
     final launchDetails = await _localNotif.getNotificationAppLaunchDetails();
     final payload = launchDetails?.notificationResponse?.payload;
-    if ((launchDetails?.didNotificationLaunchApp ?? false) && payload != null) {
-      _openDetail(jsonDecode(payload) as Map<String, dynamic>);
+    if (launchDetails?.didNotificationLaunchApp ?? false) {
+      final data = _decodePayload(payload);
+      if (data != null) unawaited(_openDetail(data));
     }
 
     await registerCurrentToken();
@@ -156,11 +167,25 @@ class NotificationService {
 
   static Future<void> _showForegroundNotification(RemoteMessage message) async {
     debugPrint('[FCM] Pesan FOREGROUND: ${message.notification?.title}');
+    _foregroundController.add(message);
+
+    final type = message.data['type']?.toString();
+    if (type == 'chat_read' || type == 'chat_delivered') return;
+
     final notification = message.notification;
     if (notification == null) return;
 
+    final chatId = _chatId(message.data);
+    if (type == 'chat' &&
+        chatId != null &&
+        ChatRoomScreen.activeChatId == chatId) {
+      return;
+    }
+
     await _localNotif.show(
-      id: notification.hashCode,
+      id: type == 'chat' && chatId != null
+          ? 100000 + chatId
+          : notification.hashCode,
       title: notification.title,
       body: notification.body,
       notificationDetails: NotificationDetails(
@@ -171,6 +196,7 @@ class NotificationService {
           importance: Importance.max,
           priority: Priority.high,
           icon: '@mipmap/ic_launcher',
+          tag: type == 'chat' && chatId != null ? 'chat_$chatId' : null,
         ),
       ),
       payload: jsonEncode(_messageToMap(message)),
@@ -185,20 +211,102 @@ class NotificationService {
     };
   }
 
-  static void _openDetail(Map<String, dynamic> data) {
-    _markReadBestEffort(data);
-    void push() {
-      navigatorKey.currentState?.push(
-        MaterialPageRoute(
-          builder: (_) => NotificationDetailScreen(data: data),
-        ),
+  static Map<String, dynamic>? _decodePayload(String? payload) {
+    if (payload == null || payload.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(payload);
+      if (decoded is Map) {
+        return decoded.map((key, value) => MapEntry(key.toString(), value));
+      }
+    } catch (e) {
+      debugPrint('[FCM] Payload notifikasi tidak valid: $e');
+    }
+    return null;
+  }
+
+  static int? _chatId(Map<String, dynamic> data) {
+    return int.tryParse(data['chat_id']?.toString() ?? '');
+  }
+
+  static bool _isDuplicateOpen(Map<String, dynamic> data) {
+    final key = [
+      data['type'],
+      data['chat_id'],
+      data['message_id'],
+      data['notification_id'],
+      data['title'],
+      data['body'],
+    ].join('|');
+    final now = DateTime.now();
+    final lastAt = _lastOpenedAt;
+    if (_lastOpenedKey == key &&
+        lastAt != null &&
+        now.difference(lastAt) < const Duration(seconds: 3)) {
+      return true;
+    }
+    _lastOpenedKey = key;
+    _lastOpenedAt = now;
+    return false;
+  }
+
+  static Future<void> _openDetail(Map<String, dynamic> data) async {
+    if (_isDuplicateOpen(data)) return;
+
+    final type = data['type']?.toString();
+    if (type == 'chat_read' || type == 'chat_delivered') return;
+
+    final chatId = _chatId(data);
+    if (type == 'chat' && chatId != null) {
+      if (ChatRoomScreen.openChatId == chatId) return;
+      if (FirebaseAuth.instance.currentUser == null) {
+        await FirebaseAuth.instance
+            .authStateChanges()
+            .firstWhere((user) => user != null);
+      }
+      if (ChatRoomScreen.openChatId == chatId) return;
+      final title =
+          data['chat_title']?.toString() ??
+          data['sender_name']?.toString() ??
+          data['title']?.toString() ??
+          'Chat';
+      final avatarSeed =
+          int.tryParse(data['sender_id']?.toString() ?? '') ?? chatId;
+      final page = ChatRoomScreen(
+        chatId: chatId,
+        title: title.isEmpty ? 'Chat' : title,
+        avatarSeed: avatarSeed,
       );
+      await _pushPage(
+        page,
+        replaceCurrentRoom: ChatRoomScreen.openChatId != null,
+      );
+      return;
     }
 
-    if (navigatorKey.currentState != null) {
-      push();
+    _markReadBestEffort(data);
+    await _pushPage(NotificationDetailScreen(data: data));
+  }
+
+  static Future<void> _pushPage(
+    Widget page, {
+    bool replaceCurrentRoom = false,
+  }) async {
+    var navigator = navigatorKey.currentState;
+    var attempts = 0;
+    while (navigator == null && attempts < 50) {
+      await WidgetsBinding.instance.endOfFrame;
+      navigator = navigatorKey.currentState;
+      attempts++;
+    }
+    if (navigator == null) {
+      debugPrint('[FCM] Navigator belum siap, halaman tidak dibuka.');
+      return;
+    }
+    final route = MaterialPageRoute(builder: (_) => page);
+    if (replaceCurrentRoom) {
+      await navigator.pushReplacement(route);
     } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => push());
+      await navigator.push(route);
     }
   }
 }
