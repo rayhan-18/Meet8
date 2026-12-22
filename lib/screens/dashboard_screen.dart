@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import '../api/api_service.dart';
 import '../service/notification_service.dart';
+import '../widget/chat_widgets.dart';
 import '../widget/fcm_token_card.dart';
+import 'chat_list_screen.dart';
 import 'inbox_screen.dart';
 import 'profile_screen.dart';
 import 'user_info_screen.dart';
@@ -19,6 +21,7 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   bool _isSubscribed = true;
   int _unreadCount = 0;
+  int _chatUnreadCount = 0;
 
   @override
   void initState() {
@@ -35,7 +38,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } catch (e) {
       debugPrint('[API] Gagal login ke backend: $e');
     }
-    await _loadUnreadCount();
+    await Future.wait([
+      _loadUnreadCount(),
+      _loadChatUnreadCount(),
+    ]);
     await NotificationService.registerCurrentToken();
   }
 
@@ -61,6 +67,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  Future<void> _loadChatUnreadCount() async {
+    try {
+      final result = await ApiService().getChats();
+      if (!mounted) return;
+      setState(() => _chatUnreadCount = result.totalUnread);
+    } catch (e) {
+      debugPrint('[API] Gagal memuat jumlah chat belum dibaca: $e');
+    }
+  }
+
+  Future<void> _openChats() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const ChatListScreen(),
+      ),
+    );
+    if (mounted) {
+      await _loadChatUnreadCount();
+    }
+  }
+
+  String get _chatBadgeLabel {
+    return _chatUnreadCount > 99 ? '99+' : '$_chatUnreadCount';
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
@@ -70,6 +101,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
         title: const Text('Halaman Utama'),
         centerTitle: true,
         actions: [
+          IconButton(
+            icon: _chatUnreadCount > 0
+                ? Badge(
+                    label: Text(_chatBadgeLabel),
+                    child: const Icon(Icons.chat),
+                  )
+                : const Icon(Icons.chat),
+            tooltip: 'Chat',
+            onPressed: _openChats,
+          ),
           IconButton(
             icon: const Icon(Icons.logout),
             tooltip: 'Keluar',
@@ -210,6 +251,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               _unreadCount > 0
                                   ? 'Kotak Masuk ($_unreadCount belum dibaca)'
                                   : 'Kotak Masuk',
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: _openChats,
+                            icon: _chatUnreadCount > 0
+                                ? Badge(
+                                    label: Text(_chatBadgeLabel),
+                                    child: const Icon(
+                                      Icons.chat,
+                                      color: ChatColors.primary,
+                                    ),
+                                  )
+                                : const Icon(
+                                    Icons.chat,
+                                    color: ChatColors.primary,
+                                  ),
+                            label: Text(
+                              _chatUnreadCount > 0
+                                  ? 'Chat ($_chatUnreadCount belum dibaca)'
+                                  : 'Chat',
                             ),
                           ),
                         ),
