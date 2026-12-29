@@ -5,12 +5,15 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 
 import '../api/api_service.dart';
+import '../models/run.dart';
 import '../service/notification_service.dart';
 import '../widget/chat_widgets.dart';
 import '../widget/fcm_token_card.dart';
 import 'chat_list_screen.dart';
 import 'inbox_screen.dart';
 import 'profile_screen.dart';
+import 'run_history_screen.dart';
+import 'run_screen.dart';
 import 'user_info_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -24,6 +27,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isSubscribed = true;
   int _unreadCount = 0;
   int _chatUnreadCount = 0;
+  RunTotals? _runTotals;
   StreamSubscription<RemoteMessage>? _pushSub;
 
   @override
@@ -58,6 +62,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await Future.wait([
       _loadUnreadCount(),
       _loadChatUnreadCount(),
+      _loadRunTotals(),
     ]);
     await NotificationService.registerCurrentToken();
   }
@@ -91,6 +96,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() => _chatUnreadCount = result.totalUnread);
     } catch (e) {
       debugPrint('[API] Gagal memuat jumlah chat belum dibaca: $e');
+    }
+  }
+
+  Future<void> _loadRunTotals() async {
+    try {
+      final runs = await ApiService().getRuns(limit: 1);
+      if (!mounted) return;
+      setState(() => _runTotals = runs.totals);
+    } catch (e) {
+      debugPrint('[API] Gagal memuat ringkasan lari: $e');
+    }
+  }
+
+  Future<void> _openRun() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const RunScreen(),
+      ),
+    );
+    if (mounted) {
+      await _loadRunTotals();
+    }
+  }
+
+  Future<void> _openRunHistory() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const RunHistoryScreen(),
+      ),
+    );
+    if (mounted) {
+      await _loadRunTotals();
     }
   }
 
@@ -293,6 +330,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
                                   ? 'Chat ($_chatUnreadCount belum dibaca)'
                                   : 'Chat',
                             ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Card(
+                          elevation: 0,
+                          color: Colors.deepOrange.shade50,
+                          child: ListTile(
+                            leading: Icon(
+                              Icons.directions_run,
+                              color: Colors.deepOrange.shade700,
+                            ),
+                            title: const Text(
+                              'Lari',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            subtitle: Text(
+                              (_runTotals?.totalRuns ?? 0) > 0
+                                  ? 'Total ${formatJarak(_runTotals!.totalDistanceM)} km • ${_runTotals!.totalRuns} lari'
+                                  : 'Lacak jarak, waktu & pace lari Anda',
+                            ),
+                            trailing: TextButton(
+                              onPressed: _openRunHistory,
+                              child: const Text('Riwayat'),
+                            ),
+                            onTap: _openRun,
                           ),
                         ),
                         const SizedBox(height: 8),
