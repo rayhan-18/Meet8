@@ -386,3 +386,93 @@ Untuk pengujian chat dibutuhkan dua akun yang sudah login dan tersinkron ke back
 - [ ] Mengetuk notifikasi chat membuka ruang chat yang benar.
 - [ ] Pesan dari ruang chat yang sedang dibuka tidak menampilkan pop-up terpisah.
 - [ ] Logout dan login kembali tidak menghilangkan riwayat percakapan.
+
+## Tugas Pertemuan 13 — Pelacak Lari GPS
+
+Pertemuan 13 menambahkan menu **Lari** di Dashboard: peta OpenStreetMap, tombol **Start / Jeda / Lanjut / Finish**, jarak GPS, waktu lari tanpa jeda, pace kini 30 detik terakhir, pace rata-rata, nama jalan, ringkasan dengan pace tiap kilometer, tombol **Simpan**, serta halaman **Riwayat** dan detail jalur. Riwayat disimpan per user di server melalui repository `backend_api`, sehingga tetap ada saat login di perangkat lain. Admin dapat melihat riwayat lari semua user di web admin melalui menu **Lari**.
+
+### Fitur Pertemuan 13
+
+- Jarak dihitung dari titik GPS memakai rumus Haversine.
+- Titik GPS disaring: akurasi di atas 25 meter diabaikan, kecepatan di atas 12 m/s ditolak sebagai lompatan GPS, gerak di bawah 3 meter diabaikan, dan titik pertama setelah Lanjut tidak menambah jarak.
+- Split pace tiap kilometer dicari dengan interpolasi linear.
+- GPS tetap berjalan saat layar mati memakai foreground service geolocator dengan notifikasi "Sedang lari".
+- Selama lari data dihitung dan disimpan di memori HP; saat Simpan, ringkasan dan semua titik dikirim dalam satu request.
+- Penyimpanan idempoten memakai `client_id` unik, sehingga kiriman ulang tidak membuat data dobel.
+- Waktu dikirim dan disimpan dalam UTC, lalu ditampilkan kembali dalam zona waktu HP.
+- Halaman Riwayat memakai pagination `before_id`, dan detail menampilkan jalur lengkap beserta penanda kilometer.
+
+### File Baru dan Berubah
+
+- `pubspec.yaml` dan `pubspec.lock` — paket `geolocator`, `flutter_map`, `latlong2`, dan `geocoding`.
+- `android/app/src/main/AndroidManifest.xml` — izin lokasi, foreground service, wake lock, internet, dan query https.
+- `lib/models/run.dart` — model titik, split, ringkasan, detail, total, data lari baru, dan fungsi format.
+- `lib/models.dart` — export model lari.
+- `lib/service/run_tracker.dart` — logika jarak, waktu, jeda, pace, dan split.
+- `lib/service/location_service.dart` — izin lokasi, aliran GPS, foreground service, dan nama jalan.
+- `lib/api/api_service.dart` — `saveRun`, `getRuns`, `getRun`, dan `deleteRun`.
+- `lib/widget/run_widgets.dart` — peta OpenStreetMap, gambar jalur, batang pace, dan widget lari.
+- `lib/screens/run_screen.dart` — layar Siap lari, Sedang lari, Jeda, dan Ringkasan.
+- `lib/screens/run_history_screen.dart` — daftar Riwayat lari user.
+- `lib/screens/run_detail_screen.dart` — detail jalur dan hapus lari.
+- `lib/screens/dashboard_screen.dart` — kartu Lari, total jarak, dan tombol Riwayat.
+- `test/run_test.dart` — unit test format, Haversine, RunTracker, split, dan parsing JSON.
+
+### Endpoint Lari
+
+- `POST /api/me/runs` — simpan satu lari beserta semua titik GPS.
+- `GET /api/me/runs?before_id=&limit=` — riwayat lari saya dan totalnya.
+- `GET /api/me/runs/{id}` — detail lari dan jalur lengkap.
+- `DELETE /api/me/runs/{id}` — hapus lari.
+
+### Cara Menjalankan Pertemuan 13
+
+1. Jalankan MySQL, misalnya melalui Laragon, lalu import `schema_lari.sql` dari repository `backend_api` ke database `kampus_notif` bila tabel lari belum ada.
+2. Jalankan backend Flask dari repository `backend_api` pada port `5000`.
+3. Untuk pengujian dari HP fisik, jalankan ngrok:
+
+   ```bash
+   ngrok http 5000 --url https://strongman-outthink-python.ngrok-free.dev
+   ```
+
+4. Ambil branch frontend:
+
+   ```bash
+   git fetch origin
+   git switch tugas_13
+   git pull origin tugas_13
+   ```
+
+5. Install dependency, periksa kode, dan jalankan test:
+
+   ```bash
+   flutter pub get
+   flutter analyze
+   flutter test
+   ```
+
+6. Jalankan aplikasi di HP fisik agar GPS sungguhan dapat dipakai:
+
+   ```bash
+   flutter run
+   ```
+
+Base URL bawaan untuk web adalah `http://localhost:5000`. Base URL bawaan untuk perangkat non-web adalah domain ngrok di atas.
+
+### Checklist Pengujian Pertemuan 13
+
+- [ ] `flutter analyze` tidak menemukan error.
+- [ ] `flutter test` meloloskan seluruh test, termasuk `test/run_test.dart`.
+- [ ] Backend Flask berjalan dan `schema_lari.sql` sudah di-import ke database `kampus_notif`.
+- [ ] Kartu Lari tampil di Dashboard dan membuka pelacak lari.
+- [ ] Izin lokasi diminta dan posisi GPS tampil di peta OpenStreetMap.
+- [ ] Tombol Start memulai perhitungan jarak, waktu, pace kini, dan pace rata-rata.
+- [ ] Jeda menghentikan waktu dan jarak, lalu Lanjut meneruskan lari tanpa menghitung jarak selama jeda.
+- [ ] Notifikasi "Sedang lari" tampil dan GPS tetap berjalan saat layar mati.
+- [ ] Nama jalan tampil selama lari.
+- [ ] Finish menampilkan ringkasan dan pace tiap kilometer.
+- [ ] Simpan menyimpan lari ke server dan membuka halaman Riwayat.
+- [ ] Riwayat menampilkan total jarak, daftar lari, dan tombol Muat lebih banyak bila data lebih dari satu halaman.
+- [ ] Detail lari menampilkan jalur lengkap, penanda kilometer, dan pace tiap kilometer.
+- [ ] Hapus lari menghapus data dari Riwayat dan server.
+- [ ] Riwayat lari tampil di web admin pada menu Lari.
