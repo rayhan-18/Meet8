@@ -1,0 +1,54 @@
+name: kampus-notif
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rahasia}
+      TZ: Asia/Jakarta
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "${MYSQL_HOST_PORT:-3307}:3306"
+    volumes:
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./schema_chat.sql:/docker-entrypoint-initdb.d/03-schema_chat.sql:ro
+      - ./schema_lari.sql:/docker-entrypoint-initdb.d/04-schema_lari.sql:ro
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-rahasia}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${API_HOST_PORT:-5000}:5000"
+    environment:
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rahasia}
+      DB_NAME: kampus_notif
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?Isi ADMIN_API_KEY di file .env (salin dari .env.example)}
+      SERVICE_ACCOUNT_FILE: /run/secrets/service_account
+      HOST: 0.0.0.0
+      PORT: 5000
+    secrets:
+      - service_account
+    volumes:
+      - .:/app
+
+secrets:
+  service_account:
+    file: ${SERVICE_ACCOUNT_PATH:-../notification_sender/service-account.json}
+
+volumes:
+  mysql_data:
