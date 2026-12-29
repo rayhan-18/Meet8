@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../models/app_notification.dart';
 import '../models/chat.dart';
+import '../models/run.dart';
 import '../models/user_profile.dart';
 import 'api_config.dart';
 
@@ -355,6 +356,39 @@ class ApiService {
           ? null
           : {'last_message_id': lastMessageId},
     );
+  }
+
+  Future<RunSummary> saveRun(NewRun run) async {
+    final data = await _request('POST', '/api/me/runs', body: run.toJson());
+    return RunSummary.fromJson(_asMap(data));
+  }
+
+  Future<RunHistoryPage> getRuns({int? beforeId, int limit = 20}) async {
+    final queryParams = <String, String>{
+      'limit': '$limit',
+      if (beforeId != null) 'before_id': '$beforeId',
+    };
+    final json = await _requestFull(
+      'GET',
+      '/api/me/runs',
+      queryParams: queryParams,
+    );
+    return RunHistoryPage(
+      items: _asMapList(json['data']).map(RunSummary.fromJson).toList(),
+      hasMore: _asBool(json['has_more']),
+      totals: RunTotals.fromJson(
+        json['summary'] is Map ? _asMap(json['summary']) : null,
+      ),
+    );
+  }
+
+  Future<RunDetail> getRun(int runId) async {
+    final data = await _request('GET', '/api/me/runs/$runId');
+    return RunDetail.fromJson(_asMap(data));
+  }
+
+  Future<void> deleteRun(int runId) async {
+    await _request('DELETE', '/api/me/runs/$runId');
   }
 
   static Map<String, dynamic> _asMap(dynamic value) {
